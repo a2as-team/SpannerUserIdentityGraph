@@ -1,0 +1,110 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: maguec/spanneruseridentitygraph
+    source: https://github.com/maguec/spanneruseridentitygraph
+    branch: main
+    commit: "d899cb42"
+    scope: [GraphAgent/customer_service/agent.py, GraphAgent/graph_agent/agent.py, GraphAgent/report_agent/agent.py, GraphAgent/shape_agent/agent.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T16:53:28Z'
+    url: https://a2as.org/certified/agents/maguec/spanneruseridentitygraph
+  signatures:
+    digest: sha256:fKv_D0ndUfGAmu7U-4FL-5zGK3Haqde8a5BtYX6ulOE
+    key: ed25519:UivNe1HI5KBzuAuHWGWjlsSDROsMWn3tQM25GLiq7cM
+    sig: ed25519:Ad7rGXG1i4iUz6LyCsvbZRdVUtQA0JGKCCpmMejRXFjX8BWVsXqIXRFZT0zCnL9fMN0-lK39ZXdeu0bK3oH2Cw
+
+agents:
+  root_agent.0:
+    type: instance
+    models: [gemini-2.0-flash-001]
+    tools: [tools]
+    mcp: [customerservice]
+    params:
+      name: customer_service
+      description: Find customer information by searching by phone number or email and search their orders
+      instruction: [Answer questions about user orders that can be searched by email or phone number]
+      instance: root_agent
+  root_agent.1:
+    type: instance
+    models: [gemini-2.0-flash-001]
+    tools: [tools]
+    mcp: [customerservice]
+    params:
+      name: shape_agent
+      description: Given an zip code, last 4, email address and a shipping address look for similar transaction shap
+      instruction: ['Extract the email address, last4 credit card digits, zipcode, and shipping address search from the question
+          and query the toolbox to return the timestamp, is_suspect and the similar shipping address as a table']
+      instance: root_agent
+  root_agent.2:
+    type: instance
+    models: [gemini-2.0-flash-001]
+    tools: [tools]
+    mcp: [customerservice]
+    params:
+      name: report_agent
+      description: Generate reports based on the questions associate with question
+      instruction: [Generate a report based on the question and display in a table format]
+      instance: root_agent
+  root_agent.3:
+    type: instance
+    models: [gemini-2.0-flash-001]
+    tools: [tools]
+    mcp: [customerservice]
+    params:
+      name: email_agent
+      description: Answer questions about the email addresses in the Spanner database
+      instruction: [Extract the email address from the question and query the query-email tool in the Spanner database]
+      instance: root_agent
+
+models:
+  gemini-2.0-flash-001:
+    type: literal
+    agents: [root_agent.0, root_agent.1, root_agent.2, root_agent.3]
+
+tools:
+  tools:
+    type: mcp
+    agents: [root_agent.0, root_agent.1, root_agent.2, root_agent.3]
+    mcp: [customerservice]
+    params:
+      dynamic: "True"
+      mcp_source: customerservice
+
+mcp:
+  customerservice:
+    type: toolbox
+    url: http://127.0.0.1:5000
+    agents: [root_agent.0, root_agent.1, root_agent.2, root_agent.3]
+    params:
+      class: ToolboxSyncClient
+      method: load_toolset
+      toolset: customerservice
+  query-email:
+    type: toolbox
+    url: http://127.0.0.1:5000
+    params:
+      class: ToolboxSyncClient
+      method: load_toolset
+      toolset: query-email
+  reports:
+    type: toolbox
+    url: http://127.0.0.1:5000
+    params:
+      class: ToolboxSyncClient
+      method: load_toolset
+      toolset: reports
+  shapes:
+    type: toolbox
+    url: http://127.0.0.1:5000
+    params:
+      class: ToolboxSyncClient
+      method: load_toolset
+      toolset: shapes
+
+imports:
+  Agent: google.adk.agents.Agent
+  agent: agent
+  ToolboxSyncClient: toolbox_core.ToolboxSyncClient
